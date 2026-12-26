@@ -4,6 +4,12 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
   throw 'Please run the installer as Administrator.'
 }
 $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+# Remove the legacy SYSTEM service from older SANGREX PC installations.
+if (Get-Service -Name 'SANGREXPCAgent' -ErrorAction SilentlyContinue) {
+  Stop-Service -Name 'SANGREXPCAgent' -Force -ErrorAction SilentlyContinue
+  & sc.exe delete 'SANGREXPCAgent' | Out-Null
+  Start-Sleep -Seconds 2
+}
 & netsh.exe http delete urlacl url=http://127.0.0.1:47831/ 2>$null | Out-Null
 & netsh.exe http add urlacl url=http://127.0.0.1:47831/ user=$currentSid | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not reserve the local SANGREX endpoint for this Windows user.' }
