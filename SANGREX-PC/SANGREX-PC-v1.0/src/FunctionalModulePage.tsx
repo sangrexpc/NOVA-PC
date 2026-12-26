@@ -147,7 +147,7 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     {page === 'network' && <>
       <div style={panel}>
         <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
-          <div style={{display:'flex',alignItems:'center',gap:10}}>{online?<CheckCircle2 color="#55d6a3"/>:<XCircle color="#ff9b83"}/><strong>{online?t.online:t.offline}</strong></div>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>{online?<CheckCircle2 color="#55d6a3"/>:<XCircle color="#ff9b83"/>}<strong>{online?t.online:t.offline}</strong></div>
           <button style={action} onClick={testNetwork} disabled={testing}>{testing?<RefreshCw className="spin" size={16}/>:<Activity size={16}/>} {testing?t.testing:t.test}</button>
         </div>
         <div style={{marginTop:20,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:12}}>
