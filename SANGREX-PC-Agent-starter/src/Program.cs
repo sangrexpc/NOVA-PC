@@ -9,7 +9,6 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Hosting.WindowsServices;
 
 namespace SangrexPcAgent;
 
@@ -17,7 +16,6 @@ internal static class Program
 {
     public static void Main(string[] args) =>
         Host.CreateDefaultBuilder(args)
-            .UseWindowsService(options => options.ServiceName = "SANGREX PC Agent")
             .ConfigureServices(services => services.AddHostedService<AgentWorker>())
             .Build().Run();
 }
