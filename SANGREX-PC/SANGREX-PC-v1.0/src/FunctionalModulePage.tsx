@@ -127,7 +127,7 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     <div className="page-icon"><Icon size={24}/></div><div className="eyebrow">SANGREX PC • {page.toUpperCase()}</div>
     <h1>{title}</h1><p className="page-description">{desc}</p>
     {page === 'files' && <div style={panel}>
-      <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><strong><FolderOpen size={18} style={{verticalAlign:'middle',marginInlineEnd:8}}/>{t.selectedFiles}</strong><label style={action}><Plus size={16}/>{t.choose}<input type="file" multiple style={{display:'none'}} onChange={e=>setFiles(Array.from(e.target.files || []))}/></label></div>
+      <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}><strong><FolderOpen size={18} style={{verticalAlign:'middle',marginInlineEnd:8}}/>{t.selected}</strong><label style={action}><Plus size={16}/>{t.choose}<input type="file" multiple style={{display:'none'}} onChange={e=>setFiles(Array.from(e.target.files || []))}/></label></div>
       {files.length === 0 ? <p className="empty">{t.emptyFiles}</p> : <div className="module-list" style={{marginTop:15}}>{files.map((f,i)=><div className="module-row" key={f.name+i}><File size={17}/><span style={{flex:1,minWidth:0,overflowWrap:'anywhere'}}>{f.name}</span><span>{formatSize(f.size,t)}</span><span style={{opacity:.6}}>{f.type || '—'}</span></div>)}</div>}
       <p style={{fontSize:12,opacity:.65,marginBottom:0}}>{t.security}</p>
     </div>}
