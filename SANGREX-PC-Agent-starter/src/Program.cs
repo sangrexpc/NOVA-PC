@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -185,6 +186,44 @@ internal sealed class AgentWorker : BackgroundService
                     agentVersion = "1.0.0",
                     readOnly = true
                 });
+            }
+            else if (request.Url?.AbsolutePath == "/api/network")
+            {
+                var adapters = NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(adapter => adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                    .Select(adapter =>
+                    {
+                        var properties = adapter.GetIPProperties();
+                        return new
+                        {
+                            name = adapter.Name,
+                            description = adapter.Description,
+                            status = adapter.OperationalStatus.ToString(),
+                            type = adapter.NetworkInterfaceType.ToString(),
+                            speedBitsPerSecond = adapter.Speed,
+                            macAddress = adapter.GetPhysicalAddress().ToString(),
+                            addresses = properties.UnicastAddresses.Select(x => x.Address.ToString()).ToArray(),
+                            gateways = properties.GatewayAddresses.Select(x => x.Address.ToString()).ToArray(),
+                            dnsServers = properties.DnsAddresses.Select(x => x.ToString()).ToArray()
+                        };
+                    }).ToArray();
+                await Write(response, new { adapters, capturedAtUtc = DateTimeOffset.UtcNow });
+            }
+            else if (request.Url?.AbsolutePath == "/api/storage")
+            {
+                var drives = DriveInfo.GetDrives()
+                    .Where(drive => drive.IsReady)
+                    .Select(drive => new
+                    {
+                        name = drive.Name,
+                        label = drive.VolumeLabel,
+                        format = drive.DriveFormat,
+                        driveType = drive.DriveType.ToString(),
+                        totalBytes = drive.TotalSize,
+                        availableBytes = drive.AvailableFreeSpace,
+                        usedBytes = drive.TotalSize - drive.AvailableFreeSpace
+                    }).ToArray();
+                await Write(response, new { drives, capturedAtUtc = DateTimeOffset.UtcNow });
             }
             else
             {
