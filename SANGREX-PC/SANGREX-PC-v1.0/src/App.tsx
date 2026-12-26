@@ -156,6 +156,7 @@ function App() {
     setAgent(null);
     setAgentStatus('idle');
     setToken('');
+    localStorage.removeItem('sangrex-local-agent-token');
     showNotice(isAr ? 'تم قطع الاتصال.' : 'Disconnected.');
   };
 
