@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - 'SANGREX-PC-Agent-starter/**'
+      - 'SANGREX-PC/SANGREX-PC-v1.0/src/**'
+      - 'SANGREX-PC/SANGREX-PC-v1.0/package.json'
+      - 'SANGREX-PC/SANGREX-PC-v1.0/index.html'
       - 'SANGREX-PC-Desktop/**'
       - 'SANGREX-PC/SANGREX-PC-v1.0/public/sangrex-icon-512.png'
       - '.github/workflows/build-agent.yml'
@@ -17,6 +20,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build and type-check SANGREX PC interface
+        working-directory: SANGREX-PC/SANGREX-PC-v1.0
+        run: |
+          npm install
+          npm run build
 
       - uses: actions/setup-dotnet@v4
         with:
