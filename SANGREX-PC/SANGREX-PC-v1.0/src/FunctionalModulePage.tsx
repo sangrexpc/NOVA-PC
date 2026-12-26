@@ -56,8 +56,6 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   const [speedTesting, setSpeedTesting] = useState(false);
   const [adapters, setAdapters] = useState<Array<{name:string;description:string;status:string;type:string;speedBitsPerSecond:number}>>([]);
   const [latency, setLatency] = useState<number | null>(null);
-  const [latencyMin, setLatencyMin] = useState<number | null>(null);
-  const [latencyMax, setLatencyMax] = useState<number | null>(null);
   const [jitter, setJitter] = useState<number | null>(null);
   const [packetLoss, setPacketLoss] = useState<number | null>(null);
   const [testing, setTesting] = useState(false);
@@ -74,7 +72,7 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   useEffect(() => { localStorage.setItem('sangrex-games-v1', JSON.stringify(games)); }, [games]);
 
   const testNetwork = async () => {
-    setTesting(true); setLatency(null); setLatencyMin(null); setLatencyMax(null); setJitter(null); setPacketLoss(null);
+    setTesting(true); setLatency(null); setJitter(null); setPacketLoss(null);
     const samples: number[] = []; let failed = 0;
     for (let i = 0; i < 5; i++) {
       const start = performance.now();
@@ -88,7 +86,7 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     if (samples.length) {
       const avg = Math.round(samples.reduce((a,b)=>a+b,0) / samples.length);
       const diffs = samples.slice(1).map((v,i)=>Math.abs(v-samples[i]));
-      setLatency(avg); setLatencyMin(Math.min(...samples)); setLatencyMax(Math.max(...samples));
+      setLatency(avg);
       setJitter(diffs.length ? Math.round(diffs.reduce((a,b)=>a+b,0)/diffs.length) : 0);
       setPacketLoss(Math.round(failed / 5 * 100));
       setLastTest(new Date().toLocaleTimeString());
