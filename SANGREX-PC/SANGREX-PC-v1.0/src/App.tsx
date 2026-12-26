@@ -104,7 +104,7 @@ function formatGB(bytes: number) {
 
 function App() {
   const [page, setPage] = useState<Page>('home');
-  const [lang, setLang] = useState<Lang>('ar');
+  const [lang, setLang] = useState<Lang>(() => localStorage.getItem('sangrex-language') === 'en' ? 'en' : 'ar');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
   const [token, setToken] = useState('');
