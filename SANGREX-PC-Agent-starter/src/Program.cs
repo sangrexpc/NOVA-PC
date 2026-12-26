@@ -1,168 +1,200 @@
-using System.Diagnostics;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Runtime.InteropServices;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 
 namespace SangrexPcAgent;
 
 internal static class Program
 {
+    public static void Main(string[] args) =>
+        Host.CreateDefaultBuilder(args)
+            .UseWindowsService(options => options.ServiceName = "SANGREX PC Agent")
+            .ConfigureServices(services => services.AddHostedService<AgentWorker>())
+            .Build()
+            .Run();
+}
+
+internal sealed class AgentWorker : BackgroundService
+{
     private const int Port = 47831;
-    private static readonly string Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
-    private static readonly string[] AllowedOrigins =
-    [
-        "https://nova-pc.sangrexpc.workers.dev"
-    ];
+    private static readonly string Token = LoadOrCreateToken();
+    private static readonly string[] AllowedOrigins = ["https://nova-pc.sangrexpc.workers.dev"];
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx value);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-    private struct MEMORYSTATUSEX
+    private struct MemoryStatusEx
     {
-        public uint dwLength;
-        public uint dwMemoryLoad;
-        public ulong ullTotalPhys;
-        public ulong ullAvailPhys;
-        public ulong ullTotalPageFile;
-        public ulong ullAvailPageFile;
-        public ulong ullTotalVirtual;
-        public ulong ullAvailVirtual;
-        public ulong ullAvailExtendedVirtual;
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhys;
+        public ulong AvailablePhys;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
+    private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FILETIME { public uint Low; public uint High; }
+    private struct FileTime { public uint Low; public uint High; }
 
-    private static ulong ToUInt64(FILETIME t) => ((ulong)t.High << 32) | t.Low;
-    private static (ulong idle, ulong total) ReadCpuTimes()
+    private static ulong ToUInt64(FileTime t) => ((ulong)t.High << 32) | t.Low;
+
+    private static (ulong Idle, ulong Total) ReadCpuTimes()
     {
         GetSystemTimes(out var idle, out var kernel, out var user);
         return (ToUInt64(idle), ToUInt64(kernel) + ToUInt64(user));
     }
 
-    private static async Task Main()
+    private static string LoadOrCreateToken()
     {
-        if (!OperatingSystem.IsWindows())
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "SANGREX", "PC Agent");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "agent.token");
+        if (File.Exists(path))
         {
-            Console.WriteLine("SANGREX PC Agent يعمل على Windows فقط.");
-            return;
+            var existing = File.ReadAllText(path).Trim();
+            if (existing.Length >= 48) return existing;
         }
 
-        using var listener = new HttpListener();
-        listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-        try { listener.Start(); }
-        catch (HttpListenerException)
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+        File.WriteAllText(path, token, Encoding.UTF8);
+        try
         {
-            Console.WriteLine($"تعذر تشغيل الخدمة على المنفذ {Port}. أغلق نسخة أخرى من البرنامج أو أعد المحاولة.");
-            return;
+            File.SetAttributes(path, FileAttributes.Hidden);
         }
-
-        Console.WriteLine("SANGREX PC Agent is running.");
-        Console.WriteLine($"Local address: http://127.0.0.1:{Port}/");
-        Console.WriteLine($"Access token: {Token}");
-        Console.WriteLine("Keep this window open while using the local agent. Press Ctrl+C to stop.");
-
-        while (listener.IsListening)
-        {
-            HttpListenerContext ctx;
-            try { ctx = await listener.GetContextAsync(); }
-            catch (HttpListenerException) { break; }
-            _ = Task.Run(() => Handle(ctx));
-        }
+        catch { }
+        return token;
     }
 
-    private static async Task Handle(HttpListenerContext ctx)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+        listener.Start();
+
+        while (!stoppingToken.IsCancellationRequested && listener.IsListening)
+        {
+            HttpListenerContext context;
+            try { context = await listener.GetContextAsync().WaitAsync(stoppingToken); }
+            catch (OperationCanceledException) { break; }
+            catch (HttpListenerException) { break; }
+
+            _ = Handle(context, stoppingToken);
+        }
+
+        listener.Close();
+    }
+
+    private static async Task Handle(HttpListenerContext context, CancellationToken cancellationToken)
     {
         try
         {
-            var req = ctx.Request;
-            var res = ctx.Response;
-            res.Headers["Cache-Control"] = "no-store";
-            res.Headers["X-Content-Type-Options"] = "nosniff";
+            var request = context.Request;
+            var response = context.Response;
+            response.Headers["Cache-Control"] = "no-store";
+            response.Headers["X-Content-Type-Options"] = "nosniff";
 
-            var origin = req.Headers["Origin"];
-            if (!string.IsNullOrEmpty(origin) && AllowedOrigins.Contains(origin, StringComparer.Ordinal))
+            var origin = request.Headers["Origin"];
+            if (!string.IsNullOrEmpty(origin))
             {
-                res.Headers["Access-Control-Allow-Origin"] = origin;
-                res.Headers["Vary"] = "Origin";
-                res.Headers["Access-Control-Allow-Headers"] = "Content-Type, X-SANGREX-Token";
-                res.Headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+                if (!AllowedOrigins.Contains(origin, StringComparer.Ordinal))
+                {
+                    response.StatusCode = 403;
+                    await Write(response, new { error = "Origin not allowed" });
+                    return;
+                }
+
+                response.Headers["Access-Control-Allow-Origin"] = origin;
+                response.Headers["Vary"] = "Origin";
+                response.Headers["Access-Control-Allow-Headers"] = "Content-Type, X-SANGREX-Token";
+                response.Headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+                if (request.Headers["Access-Control-Request-Private-Network"] == "true")
+                    response.Headers["Access-Control-Allow-Private-Network"] = "true";
             }
-            else if (!string.IsNullOrEmpty(origin))
+
+            if (request.HttpMethod == "OPTIONS")
             {
-                res.StatusCode = 403;
-                await Write(res, new { error = "Origin not allowed" });
+                response.StatusCode = 204;
+                response.Close();
                 return;
             }
 
-            if (req.HttpMethod == "OPTIONS") { res.StatusCode = 204; res.Close(); return; }
-            if (req.RemoteEndPoint?.Address is null ||
-                !IPAddress.IsLoopback(req.RemoteEndPoint.Address))
+            if (request.RemoteEndPoint?.Address is null ||
+                !IPAddress.IsLoopback(request.RemoteEndPoint.Address))
             {
-                res.StatusCode = 403;
-                await Write(res, new { error = "Local connections only" });
+                response.StatusCode = 403;
+                await Write(response, new { error = "Local connections only" });
                 return;
             }
 
-            if (!CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(req.Headers["X-SANGREX-Token"] ?? ""),
-                Encoding.UTF8.GetBytes(Token)))
+            var supplied = Encoding.UTF8.GetBytes(request.Headers["X-SANGREX-Token"] ?? "");
+            var expected = Encoding.UTF8.GetBytes(Token);
+            if (!CryptographicOperations.FixedTimeEquals(supplied, expected))
             {
-                res.StatusCode = 401;
-                await Write(res, new { error = "Invalid or missing local access token" });
+                response.StatusCode = 401;
+                await Write(response, new { error = "Local agent pairing required" });
                 return;
             }
 
-            if (req.HttpMethod != "GET")
+            if (request.HttpMethod != "GET")
             {
-                res.StatusCode = 405;
-                await Write(res, new { error = "Read-only API" });
+                response.StatusCode = 405;
+                await Write(response, new { error = "Method not allowed" });
                 return;
             }
 
-            if (req.Url?.AbsolutePath == "/health")
+            if (request.Url?.AbsolutePath == "/health")
             {
-                await Write(res, new { name = "SANGREX PC Agent", status = "online", version = "0.1.0" });
+                await Write(response, new { name = "SANGREX PC Agent", status = "online", version = "1.0.0" });
             }
-            else if (req.Url?.AbsolutePath == "/api/system")
+            else if (request.Url?.AbsolutePath == "/api/system")
             {
-                var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-                GlobalMemoryStatusEx(ref mem);
-                var cpu = ReadCpuTimes();
-                await Task.Delay(350);
-                var cpu2 = ReadCpuTimes();
-                var totalDelta = cpu2.total - cpu.total;
-                var idleDelta = cpu2.idle - cpu.idle;
-                var cpuPercent = totalDelta == 0 ? 0 : Math.Clamp(100.0 * (totalDelta - idleDelta) / totalDelta, 0, 100);
-                await Write(res, new
+                var memory = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+                GlobalMemoryStatusEx(ref memory);
+                var before = ReadCpuTimes();
+                await Task.Delay(350, cancellationToken);
+                var after = ReadCpuTimes();
+                var totalDelta = after.Total - before.Total;
+                var idleDelta = after.Idle - before.Idle;
+                var cpuPercent = totalDelta == 0 ? 0 :
+                    Math.Clamp(100.0 * (totalDelta - idleDelta) / totalDelta, 0, 100);
+
+                await Write(response, new
                 {
                     computerName = Environment.MachineName,
                     operatingSystem = RuntimeInformation.OSDescription,
                     architecture = RuntimeInformation.OSArchitecture.ToString(),
                     processorCount = Environment.ProcessorCount,
                     cpuUsagePercent = Math.Round(cpuPercent, 1),
-                    memoryTotalBytes = mem.ullTotalPhys,
-                    memoryAvailableBytes = mem.ullAvailPhys,
-                    memoryUsedPercent = mem.dwMemoryLoad,
-                    agentVersion = "0.1.0",
+                    memoryTotalBytes = memory.TotalPhys,
+                    memoryAvailableBytes = memory.AvailablePhys,
+                    memoryUsedPercent = memory.MemoryLoad,
+                    agentVersion = "1.0.0",
                     readOnly = true
                 });
             }
             else
             {
-                res.StatusCode = 404;
-                await Write(res, new { error = "Not found" });
+                response.StatusCode = 404;
+                await Write(response, new { error = "Not found" });
             }
         }
         catch
         {
-            try { ctx.Response.StatusCode = 500; ctx.Response.Close(); } catch { }
+            try { context.Response.StatusCode = 500; context.Response.Close(); } catch { }
         }
     }
 
