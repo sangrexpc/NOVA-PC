@@ -1,6 +1,7 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AppWindow, ArrowDownToLine, Bell, Blocks, ChevronDown, ChevronLeft,
+  Activity, AppWindow, ArrowDownToLine, Bell, Blocks, ChevronLeft,
   ChevronRight, Cpu, Gamepad2, HardDrive, Home, Languages, Menu, Network,
   Search, Settings, ShieldCheck, Sparkles, Wifi, Zap, Command, Monitor,
   Gauge, LockKeyhole, CircleHelp, ExternalLink
@@ -8,6 +9,7 @@ import {
 
 type Page = 'home' | 'system' | 'files' | 'downloads' | 'games' | 'network' | 'apps' | 'toolbox' | 'settings';
 type Lang = 'ar' | 'en';
+type PageContent = [string, string, string[]];
 
 const copy = {
   ar: {
@@ -37,10 +39,15 @@ const copy = {
 };
 
 const navItems = [
-  {id:'home' as Page, icon:Home, group:0}, {id:'system' as Page, icon:Cpu, group:0},
-  {id:'files' as Page, icon:HardDrive, group:1}, {id:'downloads' as Page, icon:ArrowDownToLine, group:1},
-  {id:'games' as Page, icon:Gamepad2, group:1}, {id:'network' as Page, icon:Network, group:1},
-  {id:'apps' as Page, icon:AppWindow, group:2}, {id:'toolbox' as Page, icon:Blocks, group:2}, {id:'settings' as Page, icon:Settings, group:2}
+  {id:'home' as Page, icon:Home, group:0},
+  {id:'system' as Page, icon:Cpu, group:0},
+  {id:'files' as Page, icon:HardDrive, group:1},
+  {id:'downloads' as Page, icon:ArrowDownToLine, group:1},
+  {id:'games' as Page, icon:Gamepad2, group:1},
+  {id:'network' as Page, icon:Network, group:1},
+  {id:'apps' as Page, icon:AppWindow, group:2},
+  {id:'toolbox' as Page, icon:Blocks, group:2},
+  {id:'settings' as Page, icon:Settings, group:2}
 ];
 
 function App() {
@@ -49,14 +56,30 @@ function App() {
   const [query,setQuery] = useState('');
   const [notice,setNotice] = useState('');
   const [mobileNav,setMobileNav] = useState(false);
+
   const t = copy[lang];
   const rtl = lang === 'ar';
   const current = t.nav[page];
-  useEffect(() => { document.documentElement.lang=lang; document.documentElement.dir=rtl?'rtl':'ltr'; localStorage.setItem('sangrex-language',lang); },[lang,rtl]);
-  useEffect(() => { if(!notice) return; const timer=window.setTimeout(()=>setNotice(''),3000); return ()=>window.clearTimeout(timer); },[notice]);
+
+  useEffect(() => {
+    document.documentElement.lang=lang;
+    document.documentElement.dir=rtl?'rtl':'ltr';
+    localStorage.setItem('sangrex-language',lang);
+  },[lang,rtl]);
+
+  useEffect(() => {
+    if(!notice) return;
+    const timer=window.setTimeout(()=>setNotice(''),3000);
+    return ()=>window.clearTimeout(timer);
+  },[notice]);
+
   const groups = useMemo(()=>[0,1,2].map(g=>navItems.filter(n=>n.group===g)),[]);
   const changeLang = (v:Lang) => setLang(v);
-  const navigate = (p:Page) => {setPage(p);setMobileNav(false);setQuery('');};
+  const navigate = (p:Page) => {
+    setPage(p);
+    setMobileNav(false);
+    setQuery('');
+  };
 
   return <div className={`app-shell ${rtl?'rtl':'ltr'}`}>
     {mobileNav && <button className="mobile-scrim" aria-label="Close menu" onClick={()=>setMobileNav(false)}/>}
@@ -66,42 +89,209 @@ function App() {
         <div className="brand-words"><strong>SANGREX<span> PC</span></strong><small>CONTROL STATION</small></div>
         <button className="mobile-close" onClick={()=>setMobileNav(false)}>×</button>
       </div>
-      <div className="workspace-card"><div className="workspace-avatar"><Command size={18}/></div><div className="workspace-copy"><strong>{t.workspace}</strong><small>{t.edition}</small></div><span className="live-indicator"/></div>
+
+      <div className="workspace-card">
+        <div className="workspace-avatar"><Command size={18}/></div>
+        <div className="workspace-copy"><strong>{t.workspace}</strong><small>{t.edition}</small></div>
+        <span className="live-indicator"/>
+      </div>
+
       <nav className="side-nav">
-        {groups.map((items,idx)=><div className="nav-group" key={idx}><div className="nav-caption">{t.navGroups[idx]}</div>{items.map(item=>{const Icon=item.icon;return <button key={item.id} className={`nav-link ${page===item.id?'selected':''}`} onClick={()=>navigate(item.id)}><Icon size={18}/><span>{t.nav[item.id]}</span>{page===item.id&&<span className="selected-mark"/>}</button>;})}</div>)}
+        {groups.map((items,idx)=><div className="nav-group" key={idx}>
+          <div className="nav-caption">{t.navGroups[idx]}</div>
+          {items.map(item=>{
+            const Icon=item.icon;
+            return <button key={item.id} className={`nav-link ${page===item.id?'selected':''}`} onClick={()=>navigate(item.id)}>
+              <Icon size={18}/>
+              <span>{t.nav[item.id]}</span>
+              {page===item.id&&<span className="selected-mark"/>}
+            </button>;
+          })}
+        </div>)}
       </nav>
-      <div className="sidebar-bottom"><div className="security-mark"><ShieldCheck size={16}/></div><div><strong>{t.secure}</strong><small> SANGREX PC</small></div><span className="security-dot"/></div>
+
+      <div className="sidebar-bottom">
+        <div className="security-mark"><ShieldCheck size={16}/></div>
+        <div><strong>{t.secure}</strong><small> SANGREX PC</small></div>
+        <span className="security-dot"/>
+      </div>
     </aside>
 
     <main className="main-area">
       <header className="topbar">
-        <div className="topbar-left"><button className="mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button><div className="crumb"><span>SANGREX PC</span><i>/</i><strong>{current}</strong></div></div>
-        <div className="topbar-actions"><label className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/><kbd>⌘ K</kbd></label><button className="top-icon" aria-label="Notifications" onClick={()=>setNotice(t.notifications)}><Bell size={18}/><i/></button><div className="user-monogram">S</div></div>
+        <div className="topbar-left">
+          <button className="mobile-menu" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={20}/></button>
+          <div className="crumb"><span>SANGREX PC</span><i>/</i><strong>{current}</strong></div>
+        </div>
+        <div className="topbar-actions">
+          <label className="search-box">
+            <Search size={16}/>
+            <input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.search}/>
+            <kbd>⌘ K</kbd>
+          </label>
+          <button className="top-icon" aria-label="Notifications" onClick={()=>setNotice(t.notifications)}><Bell size={18}/><i/></button>
+          <div className="user-monogram">S</div>
+        </div>
       </header>
 
       <div className="page-wrap">
         {page==='home' ? <>
-          <section className="welcome-block"><div><div className="eyebrow"><span className="eyebrow-line"/>{t.eyebrow}</div><h1>{t.welcome} <em>SANGREX PC</em></h1><p>{t.subtitle}</p></div><div className="edition-pill"><span/> DESKTOP EXPERIENCE <b>01</b></div></section>
-          <section className="hero-panel"><div className="hero-noise"/><div className="hero-content"><div className="hero-label"><Sparkles size={14}/>{t.heroTag}</div><h2>{t.heroTitleA}<br/><span>{t.heroTitleB}</span></h2><p>{t.heroDesc}</p><button className="primary-action" onClick={()=>navigate('system')}>{t.explore}{rtl?<ChevronLeft size={17}/>:<ChevronRight size={17}/>}</button></div><div className="hero-emblem"><div className="emblem-ring ring-one"/><div className="emblem-ring ring-two"/><div className="emblem-diamond"><div className="mini-mark"><span/><i/><b/></div></div><div className="emblem-orbit orbit-one"/><div className="emblem-orbit orbit-two"/><div className="emblem-caption">SANGREX <span>CORE</span></div><div className="emblem-status"><i/>{t.status}</div></div><div className="hero-index">SX / 001</div></section>
-          <section className="section-head"><div><span className="section-kicker">WORKSPACE</span><h3>{t.overview}</h3><p>{t.overviewSub}</p></div><span className="section-count">04 <i>/ 09</i></span></section>
-          <div className="workspace-grid">{(['system','files','games','network'] as Page[]).map((id,i)=>{const Icon=navItems.find(n=>n.id===id)!.icon;const card=t.cards[i];return <button className="workspace-tile" key={id} onClick={()=>id==='files'?setNotice(t.webNotice):navigate(id)}><div className="tile-top"><span className="tile-icon"><Icon size={20}/></span><span className={`tile-status ${id==='files'?'muted':''}`}>{id==='files'?t.soon:t.available}</span></div><h4>{card[0]}</h4><p>{card[1]}</p><div className="tile-bottom"><span>{t.open}</span>{rtl?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}</div><span className="tile-number">0{i+1}</span></button>;})}</div>
+          <section className="welcome-block">
+            <div>
+              <div className="eyebrow"><span className="eyebrow-line"/>{t.eyebrow}</div>
+              <h1>{t.welcome} <em>SANGREX PC</em></h1>
+              <p>{t.subtitle}</p>
+            </div>
+            <div className="edition-pill"><span/> DESKTOP EXPERIENCE <b>01</b></div>
+          </section>
+
+          <section className="hero-panel">
+            <div className="hero-noise"/>
+            <div className="hero-content">
+              <div className="hero-label"><Sparkles size={14}/>{t.heroTag}</div>
+              <h2>{t.heroTitleA}<br/><span>{t.heroTitleB}</span></h2>
+              <p>{t.heroDesc}</p>
+              <button className="primary-action" onClick={()=>navigate('system')}>
+                {t.explore}{rtl?<ChevronLeft size={17}/>:<ChevronRight size={17}/>}
+              </button>
+            </div>
+            <div className="hero-emblem">
+              <div className="emblem-ring ring-one"/>
+              <div className="emblem-ring ring-two"/>
+              <div className="emblem-diamond"><div className="mini-mark"><span/><i/><b/></div></div>
+              <div className="emblem-orbit orbit-one"/>
+              <div className="emblem-orbit orbit-two"/>
+              <div className="emblem-caption">SANGREX <span>CORE</span></div>
+              <div className="emblem-status"><i/>{t.status}</div>
+            </div>
+            <div className="hero-index">SX / 001</div>
+          </section>
+
+          <section className="section-head">
+            <div><span className="section-kicker">WORKSPACE</span><h3>{t.overview}</h3><p>{t.overviewSub}</p></div>
+            <span className="section-count">04 <i>/ 09</i></span>
+          </section>
+
+          <div className="workspace-grid">
+            {(['system','files','games','network'] as Page[]).map((id,i)=>{
+              const Icon=navItems.find(n=>n.id===id)!.icon;
+              const card=t.cards[i];
+              return <button className="workspace-tile" key={id} onClick={()=>id==='files'?setNotice(t.webNotice):navigate(id)}>
+                <div className="tile-top">
+                  <span className="tile-icon"><Icon size={20}/></span>
+                  <span className={`tile-status ${id==='files'?'muted':''}`}>{id==='files'?t.soon:t.available}</span>
+                </div>
+                <h4>{card[0]}</h4>
+                <p>{card[1]}</p>
+                <div className="tile-bottom">
+                  <span>{t.open}</span>{rtl?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}
+                </div>
+                <span className="tile-number">0{i+1}</span>
+              </button>;
+            })}
+          </div>
         </> : page==='settings' ? <SettingsPage t={t} lang={lang} onLang={changeLang}/> : <ModulePage page={page} t={t} query={query} onNotice={setNotice}/>}
-        <footer className="app-footer"><span>© 2026 SANGREX PC</span><span>{t.footer}</span><span className="footer-live"><i/>{t.online}</span></footer>
+
+        <footer className="app-footer">
+          <span>© 2026 SANGREX PC</span>
+          <span>{t.footer}</span>
+          <span className="footer-live"><i/>{t.online}</span>
+        </footer>
       </div>
     </main>
+
     {notice&&<div className="toast"><Activity size={17}/><span>{notice}</span></div>}
   </div>;
 }
 
 function ModulePage({page,t,query,onNotice}:{page:Page,t:typeof copy.ar,query:string,onNotice:(s:string)=>void}) {
-  const data=t.pages[page as keyof typeof t.pages] || t.pages.system;
+  const data: PageContent = t.pages[page as keyof typeof t.pages] || t.pages.system;
   const Icon=navItems.find(n=>n.id===page)?.icon || Monitor;
-  const items=data[2].filter(x=>x.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return <section className="module-layout"><div className="module-heading"><div className="module-icon"><Icon size={23}/></div><div><div className="eyebrow"><span className="eyebrow-line"/>{t.module}</div><h1>{data[0]}</h1><p>{data[1]}</p></div></div><div className="capability-note"><div><ShieldCheck size={19}/></div><p>{t.webNotice}</p></div><div className="module-section-head"><div><span className="section-kicker">SANGREX / MODULE</span><h3>{t.contents}</h3></div><span>{String(items.length).padStart(2,'0')} ITEMS</span></div><div className="module-list">{items.map((item,i)=><div className="module-row" key={item}><span className="module-index">{String(i+1).padStart(2,'0')}</span><span className="module-item-name">{item}</span><span className="module-item-state">{t.available}</span><span className="module-chevron">{t===copy.ar?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}</span></div>)}</div>{items.length===0&&<p className="empty-state">{t.noResults}</p>}<button className="outline-action" onClick={()=>onNotice(t.tested)}><Activity size={16}/>{t.test}</button></section>;
+  const searchText = query.trim().toLocaleLowerCase();
+  const items: string[] = data[2].filter((x: string) =>
+    x.toLocaleLowerCase().includes(searchText)
+  );
+
+  return <section className="module-layout">
+    <div className="module-heading">
+      <div className="module-icon"><Icon size={23}/></div>
+      <div>
+        <div className="eyebrow"><span className="eyebrow-line"/>{t.module}</div>
+        <h1>{data[0]}</h1>
+        <p>{data[1]}</p>
+      </div>
+    </div>
+
+    <div className="capability-note">
+      <div><ShieldCheck size={19}/></div>
+      <p>{t.webNotice}</p>
+    </div>
+
+    <div className="module-section-head">
+      <div><span className="section-kicker">SANGREX / MODULE</span><h3>{t.contents}</h3></div>
+      <span>{String(items.length).padStart(2,'0')} ITEMS</span>
+    </div>
+
+    <div className="module-list">
+      {items.map((item,i)=><div className="module-row" key={item}>
+        <span className="module-index">{String(i+1).padStart(2,'0')}</span>
+        <span className="module-item-name">{item}</span>
+        <span className="module-item-state">{t.available}</span>
+        <span className="module-chevron">{t===copy.ar?<ChevronLeft size={16}/>:<ChevronRight size={16}/>}</span>
+      </div>)}
+    </div>
+
+    {items.length===0&&<p className="empty-state">{t.noResults}</p>}
+    <button className="outline-action" onClick={()=>onNotice(t.tested)}><Activity size={16}/>{t.test}</button>
+  </section>;
 }
 
 function SettingsPage({t,lang,onLang}:{t:typeof copy.ar,lang:Lang,onLang:(v:Lang)=>void}) {
-  return <section className="module-layout settings-layout"><div className="module-heading"><div className="module-icon"><Settings size={23}/></div><div><div className="eyebrow"><span className="eyebrow-line"/>SANGREX / PREFERENCES</div><h1>{t.settingsTitle}</h1><p>{t.settingsDesc}</p></div></div><div className="settings-card"><div className="setting-intro"><div className="setting-icon"><Languages size={19}/></div><div><h3>{t.language}</h3><p>{t.languageDesc}</p></div></div><div className="language-options"><button className={`language-option ${lang==='en'?'chosen':''}`} onClick={()=>onLang('en')}><span className="language-flag">EN</span><span><strong>English</strong><small>Left to right · LTR</small></span><i>{lang==='en'?'✓':''}</i></button><button className={`language-option ${lang==='ar'?'chosen':''}`} onClick={()=>onLang('ar')}><span className="language-flag arabic">ع</span><span><strong>العربية</strong><small>من اليمين إلى اليسار · RTL</small></span><i>{lang==='ar'?'✓':''}</i></button></div></div><div className="settings-card compact-setting"><div className="setting-intro"><div className="setting-icon"><Monitor size={19}/></div><div><h3>{t.appearance}</h3><p>{t.dark} · SANGREX graphite</p></div></div><span className="theme-chip"><span/> {t.dark.toUpperCase()}</span></div><div className="settings-card compact-setting"><div className="setting-intro"><div className="setting-icon"><Gauge size={19}/></div><div><h3>{t.version}</h3><p>SANGREX PC · Web Edition</p></div></div><span className="version-chip">1.0.0</span></div></section>;
+  return <section className="module-layout settings-layout">
+    <div className="module-heading">
+      <div className="module-icon"><Settings size={23}/></div>
+      <div>
+        <div className="eyebrow"><span className="eyebrow-line"/>SANGREX / PREFERENCES</div>
+        <h1>{t.settingsTitle}</h1>
+        <p>{t.settingsDesc}</p>
+      </div>
+    </div>
+
+    <div className="settings-card">
+      <div className="setting-intro">
+        <div className="setting-icon"><Languages size={19}/></div>
+        <div><h3>{t.language}</h3><p>{t.languageDesc}</p></div>
+      </div>
+      <div className="language-options">
+        <button className={`language-option ${lang==='en'?'chosen':''}`} onClick={()=>onLang('en')}>
+          <span className="language-flag">EN</span>
+          <span><strong>English</strong><small>Left to right · LTR</small></span>
+          <i>{lang==='en'?'✓':''}</i>
+        </button>
+        <button className={`language-option ${lang==='ar'?'chosen':''}`} onClick={()=>onLang('ar')}>
+          <span className="language-flag arabic">ع</span>
+          <span><strong>العربية</strong><small>من اليمين إلى اليسار · RTL</small></span>
+          <i>{lang==='ar'?'✓':''}</i>
+        </button>
+      </div>
+    </div>
+
+    <div className="settings-card compact-setting">
+      <div className="setting-intro">
+        <div className="setting-icon"><Monitor size={19}/></div>
+        <div><h3>{t.appearance}</h3><p>{t.dark} · SANGREX graphite</p></div>
+      </div>
+      <span className="theme-chip"><span/> {t.dark.toUpperCase()}</span>
+    </div>
+
+    <div className="settings-card compact-setting">
+      <div className="setting-intro">
+        <div className="setting-icon"><Gauge size={19}/></div>
+        <div><h3>{t.version}</h3><p>SANGREX PC · Web Edition</p></div>
+      </div>
+      <span className="version-chip">1.0.0</span>
+    </div>
+  </section>;
 }
 
 export default App;
