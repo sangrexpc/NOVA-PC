@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import FunctionalModulePage from './FunctionalModulePage';
 import {
   Activity, AppWindow, ArrowDownToLine, Bell, Blocks, ChevronLeft,
   Cpu, Gamepad2, HardDrive, Home, Languages, Network, Search,
@@ -239,7 +240,7 @@ function App() {
           <div className="section-heading"><div><h3>{t.overview}</h3><p>{t.workspaces}</p></div><span className="muted-tag">PHASE 01</span></div>
           <div className="feature-grid">
             <Feature icon={<Cpu/>} title={isAr ? 'مركز النظام' : 'System Center'} desc={t.systemDesc} tag={t.explore} onClick={() => setPage('system')}/>
-            <Feature icon={<HardDrive/>} title={isAr ? 'إدارة الملفات' : 'File Manager'} desc={t.filesDesc} tag={t.soon} onClick={() => showNotice(t.coming)}/>
+            <Feature icon={<HardDrive/>} title={isAr ? 'إدارة الملفات' : 'File Manager'} desc={t.filesDesc} tag={t.explore} onClick={() => setPage('files')}/>
             <Feature icon={<Gamepad2/>} title={isAr ? 'مركز الألعاب' : 'Game Center'} desc={t.gamesDesc} tag={t.explore} onClick={() => setPage('games')}/>
             <Feature icon={<Network/>} title={isAr ? 'الشبكة' : 'Network'} desc={t.networkDesc} tag={t.explore} onClick={() => setPage('network')}/>
           </div>
@@ -247,7 +248,7 @@ function App() {
           t={t} isAr={isAr} token={token} setToken={setToken} agent={agent}
           status={agentStatus} busy={busy} onConnect={connectAgent}
           onDisconnect={disconnectAgent} onRefresh={connectAgent}
-        /> : <ModulePage page={page} isAr={isAr} t={t} onNotice={showNotice}/>}
+        /> : ['files', 'downloads', 'games', 'network'].includes(page) ? <FunctionalModulePage page={page as 'files' | 'downloads' | 'games' | 'network'} isAr={isAr}/> : <ModulePage page={page} isAr={isAr} t={t} onNotice={showNotice}/>}
         <footer><span>© 2026 SANGREX PC</span><span>{t.footer}</span><span className="footer-status"><i/> {t.service}</span></footer>
       </section>
     </main>
