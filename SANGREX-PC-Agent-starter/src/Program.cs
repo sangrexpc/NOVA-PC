@@ -141,6 +141,19 @@ internal sealed class AgentWorker : BackgroundService
                 return;
             }
 
+            if (request.HttpMethod != "GET")
+            {
+                response.StatusCode = 405;
+                await Write(response, new { error = "Method not allowed" });
+                return;
+            }
+
+            if (request.Url?.AbsolutePath == "/api/pair")
+            {
+                await Write(response, new { token = Token, paired = true, scope = "this-pc-only" });
+                return;
+            }
+
             var supplied = Encoding.UTF8.GetBytes(request.Headers["X-SANGREX-Token"] ?? "");
             var expected = Encoding.UTF8.GetBytes(Token);
             if (!CryptographicOperations.FixedTimeEquals(supplied, expected))
