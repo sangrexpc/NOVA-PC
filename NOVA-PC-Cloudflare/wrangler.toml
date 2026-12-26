@@ -1,0 +1,5 @@
+name = "nova-pc"
+compatibility_date = "2026-12-26"
+pages_build_output_dir = "./dist"
+
+# D1 will be bound in a later phase when persistent cloud data is implemented.
