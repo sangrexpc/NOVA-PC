@@ -125,7 +125,7 @@ internal sealed class AgentWorker : BackgroundService
 
             var path = request.Url?.AbsolutePath ?? "/";
             if (request.HttpMethod == "GET" && path == "/health")
-                await Write(response, new { name = "SANGREX PC Agent", status = "online", version = "1.1.0", capabilities = new[] { "system", "network-diagnostics", "storage", "file-browse", "steam-library" } });
+                await Write(response, new { name = "SANGREX PC Agent", status = "online", version = "1.1.0", capabilities = new[] { "system", "network-diagnostics", "storage", "file-browse", "steam-library", "installed-apps" } });
             else if (request.HttpMethod == "GET" && path == "/api/system")
                 await Write(response, await GetSystemInfo(cancellationToken));
             else if (request.HttpMethod == "GET" && path == "/api/network")
@@ -185,7 +185,7 @@ internal sealed class AgentWorker : BackgroundService
             memoryTotalBytes = memory.TotalPhys,
             memoryAvailableBytes = memory.AvailablePhys,
             memoryUsedPercent = memory.MemoryLoad,
-            agentVersion = "1.1.0",
+            agentVersion = "1.2.0",
             readOnly = true
         };
     }
