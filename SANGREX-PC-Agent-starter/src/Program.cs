@@ -132,6 +132,8 @@ internal sealed class AgentWorker : BackgroundService
                 await Write(response, await GetNetworkInfo(cancellationToken));
             else if (request.HttpMethod == "GET" && path == "/api/storage")
                 await Write(response, GetStorageInfo());
+            else if (request.HttpMethod == "GET" && path == "/api/apps")
+                await Write(response, GetInstalledApps());
             else if (request.HttpMethod == "GET" && path == "/api/files")
             {
                 var requested = request.QueryString["path"];
@@ -231,6 +233,36 @@ internal sealed class AgentWorker : BackgroundService
         };
     }
 
+    private static object GetInstalledApps()
+    {
+        var locations = new[]
+        {
+            (Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+            (Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
+        };
+        var apps = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (hive, path) in locations)
+        {
+            using var root = hive.OpenSubKey(path);
+            if (root is null) continue;
+            foreach (var childName in root.GetSubKeyNames())
+            {
+                try
+                {
+                    using var child = root.OpenSubKey(childName);
+                    var name = child?.GetValue("DisplayName") as string;
+                    if (string.IsNullOrWhiteSpace(name) || child?.GetValue("SystemComponent") is int system && system == 1) continue;
+                    var publisher = child?.GetValue("Publisher") as string ?? "";
+                    var version = child?.GetValue("DisplayVersion") as string ?? "";
+                    apps[name] = new { name, publisher, version };
+                }
+                catch { }
+            }
+        }
+        var result = apps.Values.Take(300).ToArray();
+        return new { apps = result, count = result.Length, capturedAtUtc = DateTimeOffset.UtcNow };
+    }
     private static object GetStorageInfo()
     {
         var drives = DriveInfo.GetDrives().Where(d => d.IsReady).Select(d => new
