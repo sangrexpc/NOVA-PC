@@ -8,7 +8,7 @@ on:
       - '.github/workflows/build-agent.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -44,3 +44,13 @@ jobs:
           path: SANGREX-PC-Agent-starter/output/SANGREX-PC-Setup-Windows-x64.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish public installer download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sangrex-pc-agent-latest 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create sangrex-pc-agent-latest --title "SANGREX PC Agent - Latest Windows Installer" --notes "Public Windows x64 installer for SANGREX PC. Download and run the installer as Administrator."
+          }
+          gh release upload sangrex-pc-agent-latest SANGREX-PC-Agent-starter/output/SANGREX-PC-Setup-Windows-x64.exe --clobber
