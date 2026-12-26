@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { Activity, ArrowDownToLine, CheckCircle2, Download, File, FolderOpen, Gamepad2, Globe, HardDrive, Plus, RefreshCw, Server, Trash2, Wifi, XCircle } from 'lucide-react';
 
 type Props = { page: 'files' | 'downloads' | 'games' | 'network'; isAr: boolean };
@@ -34,10 +35,10 @@ const copy = {
     security:'Files stay on your PC. They are not automatically uploaded to SANGREX.'
   }
 };
-const panel: React.CSSProperties = { marginTop: 20, padding: 20, border: '1px solid rgba(255,255,255,.12)', borderRadius: 16, background: 'rgba(12,20,28,.55)' };
-const field: React.CSSProperties = { minWidth: 0, padding: '12px 13px', borderRadius: 10, border: '1px solid rgba(255,255,255,.16)', background: '#0b1118', color: 'inherit', outline: 'none' };
-const action: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 15px', borderRadius: 10, border: '1px solid rgba(57,201,192,.35)', background: 'rgba(57,201,192,.12)', color: 'inherit', cursor: 'pointer' };
-const subtle: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 11px', borderRadius: 9, border: '1px solid rgba(255,255,255,.13)', background: 'rgba(255,255,255,.04)', color: 'inherit', cursor: 'pointer' };
+const panel: CSSProperties = { marginTop: 20, padding: 20, border: '1px solid rgba(255,255,255,.12)', borderRadius: 16, background: 'rgba(12,20,28,.55)' };
+const field: CSSProperties = { minWidth: 0, padding: '12px 13px', borderRadius: 10, border: '1px solid rgba(255,255,255,.16)', background: '#0b1118', color: 'inherit', outline: 'none' };
+const action: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 15px', borderRadius: 10, border: '1px solid rgba(57,201,192,.35)', background: 'rgba(57,201,192,.12)', color: 'inherit', cursor: 'pointer' };
+const subtle: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 11px', borderRadius: 9, border: '1px solid rgba(255,255,255,.13)', background: 'rgba(255,255,255,.04)', color: 'inherit', cursor: 'pointer' };
 function formatSize(n: number, t: typeof copy.ar) { return n < 1024 ? `${n} ${t.bytes}` : n < 1024*1024 ? `${(n/1024).toFixed(1)} ${t.kb}` : `${(n/1024/1024).toFixed(2)} ${t.mb}`; }
 function saveFile(name: string, body: string, type = 'application/json') {
   const url = URL.createObjectURL(new Blob([body], { type }));
