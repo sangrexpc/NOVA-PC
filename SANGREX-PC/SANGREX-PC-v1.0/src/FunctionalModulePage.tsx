@@ -56,7 +56,11 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   const [gameUrl, setGameUrl] = useState('');
   const [serverName, setServerName] = useState('');
   const [serverUrl, setServerUrl] = useState('');
-  const [latency, setLatency] = useState<number | null>(null);\n  const [latencyMin, setLatencyMin] = useState<number | null>(null);\n  const [latencyMax, setLatencyMax] = useState<number | null>(null);\n  const [jitter, setJitter] = useState<number | null>(null);\n  const [packetLoss, setPacketLoss] = useState<number | null>(null);
+  const [latency, setLatency] = useState<number | null>(null);
+  const [latencyMin, setLatencyMin] = useState<number | null>(null);
+  const [latencyMax, setLatencyMax] = useState<number | null>(null);
+  const [jitter, setJitter] = useState<number | null>(null);
+  const [packetLoss, setPacketLoss] = useState<number | null>(null);
   const [testing, setTesting] = useState(false);
   const [lastTest, setLastTest] = useState('');
   const [history, setHistory] = useState<string[]>([]);
