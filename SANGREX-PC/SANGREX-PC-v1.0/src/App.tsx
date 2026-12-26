@@ -122,33 +122,31 @@ function App() {
   };
 
   const connectAgent = async () => {
-    if (!token.trim()) {
-      showNotice(isAr ? 'أدخل رمز الوصول أولاً.' : 'Enter the access token first.');
-      return;
-    }
     setBusy(true);
     setAgentStatus('connecting');
     try {
-      const health = await fetch('http://127.0.0.1:47831/health', {
-        method: 'GET',
-        headers: { 'X-SANGREX-Token': token.trim() },
-        cache: 'no-store',
-      });
+      let localToken = token || localStorage.getItem('sangrex-local-agent-token') || '';
+      if (!localToken) {
+        const pairing = await fetch('http://127.0.0.1:47831/api/pair', { method: 'GET', cache: 'no-store' });
+        if (!pairing.ok) throw new Error('pairing');
+        const paired = await pairing.json() as { token: string };
+        localToken = paired.token;
+        localStorage.setItem('sangrex-local-agent-token', localToken);
+        setToken(localToken);
+      }
+      const headers = { 'X-SANGREX-Token': localToken };
+      const health = await fetch('http://127.0.0.1:47831/health', { method: 'GET', headers, cache: 'no-store' });
       if (!health.ok) throw new Error('health');
-      const response = await fetch('http://127.0.0.1:47831/api/system', {
-        method: 'GET',
-        headers: { 'X-SANGREX-Token': token.trim() },
-        cache: 'no-store',
-      });
+      const response = await fetch('http://127.0.0.1:47831/api/system', { method: 'GET', headers, cache: 'no-store' });
       if (!response.ok) throw new Error('system');
       const data = await response.json() as SystemInfo;
       setAgent(data);
       setAgentStatus('connected');
-      showNotice(isAr ? 'تم الاتصال بالمساعد المحلي بنجاح.' : 'Connected to the local agent.');
+      showNotice(isAr ? 'تم الاتصال بهذا الكمبيوتر تلقائياً.' : 'This PC connected automatically.');
     } catch {
       setAgent(null);
       setAgentStatus('error');
-      showNotice(t.invalidToken);
+      showNotice(isAr ? 'ثبّت Agent على هذا الكمبيوتر ثم أعد المحاولة.' : 'Install the Agent on this PC, then retry.');
     } finally {
       setBusy(false);
     }
@@ -160,6 +158,12 @@ function App() {
     setToken('');
     showNotice(isAr ? 'تم قطع الاتصال.' : 'Disconnected.');
   };
+
+  useEffect(() => {
+    const saved = localStorage.getItem('sangrex-local-agent-token');
+    if (saved) setToken(saved);
+    void connectAgent();
+  }, []);
 
   useEffect(() => {
     if (agentStatus !== 'connected' || !token) return;
@@ -277,9 +281,7 @@ function SystemPage({t,isAr,token,setToken,agent,status,busy,onConnect,onDisconn
           {status==='connected'?<CheckCircle2 size={16}/>:status==='error'?<AlertTriangle size={16}/>:<Unplug size={16}/>} {statusText}
         </span>
       </div>
-      <label style={{display:'block',marginTop:16,marginBottom:7,fontSize:13}}>{t.tokenLabel}</label>
-      <input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder={t.tokenPlaceholder}
-        style={{width:'100%',boxSizing:'border-box',padding:'13px 14px',borderRadius:10,border:'1px solid rgba(255,255,255,.16)',background:'#0b1118',color:'inherit',outline:'none'}}/>
+      <p style={{fontSize:13,opacity:.75,marginTop:16}}>{isAr?'يحاول التطبيق الاتصال تلقائياً بالمساعد المثبّت على هذا الكمبيوتر فقط.':'SANGREX automatically connects to the Agent installed on this PC only.'}</p>
       <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:13}}>
         <button className="primary-btn" onClick={onConnect} disabled={busy}>{busy?<RefreshCw size={16} className="spin"/>:<Wifi size={16}/>} {t.connect}</button>
         {status==='connected' && <button className="secondary-btn" onClick={onRefresh}><RefreshCw size={16}/> {t.refresh}</button>}
