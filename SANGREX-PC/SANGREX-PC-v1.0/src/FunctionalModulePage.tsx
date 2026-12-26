@@ -4,7 +4,6 @@ import { Activity, ArrowDownToLine, CheckCircle2, Download, File, FolderOpen, Ga
 
 type Props = { page: 'files' | 'downloads' | 'games' | 'network'; isAr: boolean };
 type Game = { id: string; name: string; url: string };
-type ServerEntry = { id: string; name: string; url: string };
 const copy = {
   ar: {
     files:'إدارة الملفات', filesDesc:'اختر الملفات التي تريد العمل عليها. لا يستطيع المتصفح تصفح قرصك دون اختيارك.',
@@ -13,10 +12,9 @@ const copy = {
     report:'تنزيل تقرير الجهاز', exportGames:'تصدير مكتبة الألعاب', generated:'التنزيلات التي أنشأتها', noDownloads:'لا توجد تنزيلات بعد.',
     games:'مركز الألعاب', gamesDesc:'أنشئ مكتبتك المحلية واحفظ روابط تشغيل الألعاب على هذا الكمبيوتر.',
     gameName:'اسم اللعبة', gameUrl:'رابط اللعبة أو المنصة (اختياري)', addGame:'إضافة إلى المكتبة', launch:'فتح الرابط', noGames:'مكتبتك فارغة. أضف أول لعبة.',
-    network:'مركز الشبكة', networkDesc:'اختبر اتصال الإنترنت وزمن استجابة موقع SANGREX. هذه القياسات لا تغيّر إعدادات الراوتر.',
-    online:'الإنترنت متصل حسب المتصفح', offline:'المتصفح يبلّغ عن عدم وجود اتصال', latency:'زمن استجابة موقع SANGREX', test:'فحص استقرار الاتصال', testing:'جارٍ فحص 5 محاولات...', last:'آخر فحص', average:'المتوسط', minimum:'الأقل', maximum:'الأعلى', jitter:'تذبذب الاستجابة', loss:'فشل الطلبات', networkNote:'هذا الفحص يقيس الوصول إلى موقع SANGREX فقط، وليس سرعة باقة الإنترنت أو سرعة كابل Ethernet. قراءة سرعة كرت الشبكة وتحسين إعدادات Windows تحتاج مساعد SANGREX المحلي.',
-    servers:'قائمة سيرفرات الألعاب', serverName:'اسم السيرفر', serverUrl:'عنوان WebSocket (wss:// أو ws://)', addServer:'حفظ السيرفر', noServers:'لم تضف سيرفرات بعد.',
-    serverNote:'هذه القائمة تحفظ عناوين السيرفرات وتجهّزها للاتصال. إنشاء سيرفر ألعاب فعلي واستضافته يحتاج خدمة خادم مستقلة؛ لم نفعّل الاستضافة بعد.',
+    network:'مركز الشبكة', networkDesc:'افحص سرعة الإنترنت الفعلية وسرعة ارتباط Wi‑Fi أو كابل Ethernet، واكتشف مشاكل الاتصال على هذا الكمبيوتر.',
+    online:'الإنترنت متصل حسب المتصفح', offline:'المتصفح يبلّغ عن عدم وجود اتصال', latency:'زمن استجابة اختبار الإنترنت', test:'فحص الاستقرار', testing:'جارٍ فحص الاتصال...', last:'آخر فحص', average:'متوسط التنزيل', minimum:'سرعة الرفع', maximum:'سرعة ارتباط الشبكة', jitter:'تذبذب الاستجابة', loss:'فشل الطلبات', networkNote:'اختبار السرعة يقيس الأداء بين هذا الكمبيوتر وخادم الاختبار، وقد تختلف النتيجة حسب الخادم والوقت. سرعة ارتباط Ethernet هي سرعة الكابل بين الكمبيوتر والراوتر، وليست سرعة باقة الإنترنت. لا يمكن للبرنامج تجاوز حدود الراوتر أو شركة الإنترنت، لكنه يساعد على كشف سبب ضعف الاتصال.',
+    downloadSpeed:'سرعة التنزيل', uploadSpeed:'سرعة الرفع', runSpeedTest:'اختبار سرعة الإنترنت', speedTesting:'جارٍ قياس السرعة...', linkSpeed:'سرعة ارتباط الشبكة', adapters:'محولات الشبكة على هذا الكمبيوتر', agentNeeded:'ثبّت SANGREX PC Agent لقراءة سرعة ارتباط Wi‑Fi وEthernet الفعلية ومعلومات المحولات.', advice:'ملاحظات وتحسينات آمنة',
     remove:'حذف', bytes:'بايت', kb:'KB', mb:'MB', saved:'تم الحفظ', error:'تعذّر إتمام العملية', chooseFirst:'اختر ملفاً أولاً', invalidUrl:'أدخل رابطاً صحيحاً يبدأ بـ https:// أو wss:// أو ws://',
     security:'الملفات تبقى على جهازك. لا يتم رفعها إلى SANGREX تلقائياً.'
   },
@@ -51,11 +49,12 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   const t = copy[isAr ? 'ar' : 'en'];
   const [files, setFiles] = useState<File[]>([]);
   const [games, setGames] = useState<Game[]>(() => readList<Game>('sangrex-games-v1'));
-  const [servers, setServers] = useState<ServerEntry[]>(() => readList<ServerEntry>('sangrex-servers-v1'));
   const [gameName, setGameName] = useState('');
   const [gameUrl, setGameUrl] = useState('');
-  const [serverName, setServerName] = useState('');
-  const [serverUrl, setServerUrl] = useState('');
+  const [downloadMbps, setDownloadMbps] = useState<number | null>(null);
+  const [uploadMbps, setUploadMbps] = useState<number | null>(null);
+  const [speedTesting, setSpeedTesting] = useState(false);
+  const [adapters, setAdapters] = useState<Array<{name:string;description:string;status:string;type:string;speedBitsPerSecond:number}>>([]);
   const [latency, setLatency] = useState<number | null>(null);
   const [latencyMin, setLatencyMin] = useState<number | null>(null);
   const [latencyMax, setLatencyMax] = useState<number | null>(null);
@@ -73,7 +72,6 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
   }, []);
   useEffect(() => { localStorage.setItem('sangrex-games-v1', JSON.stringify(games)); }, [games]);
-  useEffect(() => { localStorage.setItem('sangrex-servers-v1', JSON.stringify(servers)); }, [servers]);
 
   const testNetwork = async () => {
     setTesting(true); setLatency(null); setLatencyMin(null); setLatencyMax(null); setJitter(null); setPacketLoss(null);
@@ -97,6 +95,44 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     } else { setMessage(t.error); }
     setTesting(false);
   };
+  const runSpeedTest = async () => {
+    setSpeedTesting(true); setDownloadMbps(null); setUploadMbps(null);
+    try {
+      const downBytes = 10_000_000;
+      const downStart = performance.now();
+      const down = await fetch(`https://speed.cloudflare.com/__down?bytes=${downBytes}&r=${Date.now()}`, { cache: 'no-store' });
+      if (!down.ok) throw new Error('download');
+      const payload = await down.arrayBuffer();
+      const downSeconds = (performance.now() - downStart) / 1000;
+      setDownloadMbps(Number(((payload.byteLength * 8) / downSeconds / 1_000_000).toFixed(2)));
+
+      const upBytes = 3_000_000;
+      const upload = new Uint8Array(upBytes);
+      crypto.getRandomValues(upload.subarray(0, Math.min(upBytes, 65_536)));
+      const upStart = performance.now();
+      const up = await fetch(`https://speed.cloudflare.com/__up?r=${Date.now()}`, {
+        method: 'POST', body: upload, headers: { 'Content-Type': 'application/octet-stream' }, cache: 'no-store'
+      });
+      if (!up.ok) throw new Error('upload');
+      await up.arrayBuffer();
+      const upSeconds = (performance.now() - upStart) / 1000;
+      setUploadMbps(Number(((upBytes * 8) / upSeconds / 1_000_000).toFixed(2)));
+      setLastTest(new Date().toLocaleTimeString());
+    } catch {
+      setMessage(isAr ? 'تعذّر إكمال اختبار السرعة. تحقق من الاتصال أو أعد المحاولة.' : 'Speed test failed. Check the connection and try again.');
+    } finally { setSpeedTesting(false); }
+  };
+
+  useEffect(() => {
+    if (page !== 'network') return;
+    const localToken = localStorage.getItem('sangrex-local-agent-token') || '';
+    if (!localToken) return;
+    fetch('http://127.0.0.1:47831/api/network', { headers: { 'X-SANGREX-Token': localToken }, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : Promise.reject())
+      .then(data => setAdapters(data.adapters || []))
+      .catch(() => setAdapters([]));
+  }, [page]);
+
   const addGame = () => {
     const name = gameName.trim(); if (!name) return;
     let url = gameUrl.trim();
@@ -104,14 +140,8 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
     setGames(old => [...old, { id: crypto.randomUUID(), name, url }]);
     setGameName(''); setGameUrl(''); setMessage(t.saved);
   };
-  const addServer = () => {
-    const name = serverName.trim(); const url = serverUrl.trim();
-    if (!name || !/^wss?:\/\//i.test(url)) { setMessage(t.invalidUrl); return; }
-    setServers(old => [...old, { id: crypto.randomUUID(), name, url }]);
-    setServerName(''); setServerUrl(''); setMessage(t.saved);
-  };
   const downloadReport = () => {
-    const data = { product: 'SANGREX PC', generatedAt: new Date().toISOString(), browserOnline: navigator.onLine, websiteLatencyMs: latency, selectedFiles: files.map(f => ({ name: f.name, size: f.size, type: f.type, lastModified: f.lastModified })), games: games.map(({name,url}) => ({name,url})), servers: servers.map(({name,url}) => ({name,url})) };
+    const data = { product: 'SANGREX PC', generatedAt: new Date().toISOString(), browserOnline: navigator.onLine, websiteLatencyMs: latency, selectedFiles: files.map(f => ({ name: f.name, size: f.size, type: f.type, lastModified: f.lastModified })), games: games.map(({name,url}) => ({name,url})) };
     saveFile('sangrex-pc-report.json', JSON.stringify(data, null, 2));
     setHistory(old => [`sangrex-pc-report.json • ${new Date().toLocaleTimeString()}`, ...old]);
   };
@@ -148,23 +178,22 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
       <div style={panel}>
         <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
           <div style={{display:'flex',alignItems:'center',gap:10}}>{online?<CheckCircle2 color="#55d6a3"/>:<XCircle color="#ff9b83"/>}<strong>{online?t.online:t.offline}</strong></div>
-          <button style={action} onClick={testNetwork} disabled={testing}>{testing?<RefreshCw className="spin" size={16}/>:<Activity size={16}/>} {testing?t.testing:t.test}</button>
+          <button style={action} onClick={runSpeedTest} disabled={speedTesting}>{speedTesting?<RefreshCw className="spin" size={16}/>:<Activity size={16}/>} {speedTesting?t.speedTesting:t.runSpeedTest}</button>
         </div>
-        <div style={{marginTop:20,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:12}}>
-          {[{label:t.average,value:latency},{label:t.minimum,value:latencyMin},{label:t.maximum,value:latencyMax},{label:t.jitter,value:jitter},{label:t.loss,value:packetLoss===null?null:packetLoss}].map((m,i)=><div key={i} style={{padding:14,borderRadius:12,background:'rgba(255,255,255,.035)',border:'1px solid rgba(255,255,255,.08)'}}><div style={{fontSize:12,opacity:.68}}>{m.label}</div><div style={{fontSize:25,fontWeight:700,marginTop:6}}>{m.value===null?'—':`${m.value}${i===4?'%':' ms'}`}</div></div>)}
+        <div style={{marginTop:20,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:12}}>
+          {[{label:t.downloadSpeed,value:downloadMbps,unit:' Mbps'},{label:t.uploadSpeed,value:uploadMbps,unit:' Mbps'}].map((m,i)=><div key={i} style={{padding:16,borderRadius:12,background:'rgba(255,255,255,.035)',border:'1px solid rgba(255,255,255,.08)'}}><div style={{fontSize:12,opacity:.68}}>{m.label}</div><div style={{fontSize:27,fontWeight:700,marginTop:6}}>{m.value===null?'—':`${m.value}${m.unit}`}</div></div>)}
+        </div>
+        <button style={{...subtle,marginTop:14}} onClick={testNetwork} disabled={testing}>{testing?<RefreshCw className="spin" size={15}/>:<Activity size={15}/>} {testing?t.testing:t.test}</button>
+        <div style={{marginTop:14,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:12}}>
+          {[{label:t.latency,value:latency,unit:' ms'},{label:t.jitter,value:jitter,unit:' ms'},{label:t.loss,value:packetLoss,unit:'%'}].map((m,i)=><div key={i} style={{padding:13,borderRadius:12,background:'rgba(255,255,255,.025)',border:'1px solid rgba(255,255,255,.07)'}}><div style={{fontSize:12,opacity:.68}}>{m.label}</div><div style={{fontSize:22,fontWeight:700,marginTop:5}}>{m.value===null?'—':`${m.value}${m.unit}`}</div></div>)}
         </div>
         <p style={{fontSize:12,opacity:.65,marginTop:14,marginBottom:0}}>{t.networkNote}</p>
         {lastTest && <p style={{fontSize:12,opacity:.65}}>{t.last}: {lastTest}</p>}
       </div>
       <div style={panel}>
-        <h3 style={{marginTop:0}}><Server size={18} style={{verticalAlign:'middle',marginInlineEnd:8}}/>{t.servers}</h3>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:10}}>
-          <input style={field} value={serverName} onChange={e=>setServerName(e.target.value)} placeholder={t.serverName}/>
-          <input style={field} value={serverUrl} onChange={e=>setServerUrl(e.target.value)} placeholder={t.serverUrl}/>
-          <button style={action} onClick={addServer}><Plus size={16}/>{t.addServer}</button>
-        </div>
-        {servers.length ? <div className="module-list" style={{marginTop:14}}>{servers.map(s=><div className="module-row" key={s.id}><Server size={17}/><strong style={{flex:1}}>{s.name}</strong><span style={{opacity:.7,overflowWrap:'anywhere'}}>{s.url}</span><button style={subtle} onClick={()=>setServers(old=>old.filter(x=>x.id!==s.id))}><Trash2 size={15}/></button></div>)}</div> : <p className="empty">{t.noServers}</p>}
-        <p style={{fontSize:12,opacity:.65,marginBottom:0}}>{t.serverNote}</p>
+        <h3 style={{marginTop:0}}><Wifi size={18} style={{verticalAlign:'middle',marginInlineEnd:8}}/>{t.adapters}</h3>
+        {adapters.length ? <div className="module-list">{adapters.map((a,i)=><div className="module-row" key={a.name+i}><Wifi size={17}/><strong style={{flex:1}}>{a.name}</strong><span>{a.type} • {a.status}</span><strong>{a.speedBitsPerSecond>0?`${(a.speedBitsPerSecond/1_000_000).toFixed(0)} Mbps`:'—'}</strong></div>)}</div> : <p className="empty">{t.agentNeeded}</p>}
+        <p style={{fontSize:12,opacity:.65,marginBottom:0}}>{t.networkNote}</p>
       </div>
     </>}
     {message && <div className="notice-box" style={{marginTop:14}}><Activity size={17}/><span>{message}</span><button style={{...subtle,marginInlineStart:'auto'}} onClick={()=>setMessage('')}><XCircle size={15}/></button></div>}
