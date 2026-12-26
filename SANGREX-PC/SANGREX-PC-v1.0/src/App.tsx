@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import FunctionalModulePage from './FunctionalModulePage';
 import {
-  Activity, AppWindow, ArrowDownToLine, Bell, Blocks, ChevronLeft,
+  Activity, AppWindow, ArrowDownToLine, Bell, Blocks, ChevronLeft, Download,
   Cpu, Gamepad2, HardDrive, Home, Languages, Network, Search,
   Settings, ShieldCheck, Sparkles, Wifi, Zap, RefreshCw, Monitor,
   LockKeyhole, Unplug, CheckCircle2, AlertTriangle
