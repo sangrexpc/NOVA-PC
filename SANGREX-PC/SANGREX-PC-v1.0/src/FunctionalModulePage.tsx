@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Activity, ArrowDownToLine, CheckCircle2, Download, File, FolderOpen, Gamepad2, Globe, HardDrive, Plus, RefreshCw, Server, Trash2, Wifi, XCircle } from 'lucide-react';
+import { Activity, ArrowDownToLine, CheckCircle2, Download, File, FolderOpen, Gamepad2, Globe, HardDrive, Plus, RefreshCw, Wifi, XCircle } from 'lucide-react';
 
 type Props = { page: 'files' | 'downloads' | 'games' | 'network'; isAr: boolean };
 type Game = { id: string; name: string; url: string };
