@@ -18,6 +18,7 @@ internal sealed class MainWindow : Form
 {
     private const string AppUrl = "https://nova-pc.sangrexpc.workers.dev";
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
+    private Process? agentProcess;
     private readonly Panel header = new() { Dock = DockStyle.Top, Height = 42, BackColor = Color.FromArgb(16, 24, 31) };
     private readonly Label status = new() { Dock = DockStyle.Right, Width = 170, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(120, 220, 207), Font = new Font("Segoe UI", 9) };
 
@@ -44,6 +45,11 @@ internal sealed class MainWindow : Form
         Controls.Add(browser);
         Controls.Add(header);
         Shown += async (_, _) => await InitializeBrowser();
+        FormClosed += (_, _) =>
+        {
+            try { if (agentProcess is { HasExited: false }) agentProcess.Kill(entireProcessTree: true); } catch { }
+            agentProcess?.Dispose();
+        };
     }
 
     private static Icon? LoadIcon()
@@ -60,7 +66,20 @@ internal sealed class MainWindow : Form
     {
         try
         {
-            status.Text = "CONNECTING TO SANGREX";
+            status.Text = "STARTING LOCAL PC AGENT";
+            var agentPath = Path.Combine(AppContext.BaseDirectory, "Agent", "SANGREX-PC-Agent.exe");
+            if (File.Exists(agentPath))
+            {
+                agentProcess = Process.Start(new ProcessStartInfo
+                {
+                    FileName = agentPath,
+                    WorkingDirectory = Path.GetDirectoryName(agentPath)!,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+                await Task.Delay(1200);
+            }
             var userData = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "SANGREX", "PC", "WebView");
