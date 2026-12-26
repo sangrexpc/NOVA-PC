@@ -16,6 +16,9 @@ if (-not (Test-Path (Join-Path $source 'SANGREX-PC-Agent.exe'))) {
 }
 Copy-Item -Path (Join-Path $source '*') -Destination $installDir -Recurse -Force
 
+# Permit the LocalSystem service to bind only its loopback HTTP endpoint.
+& netsh.exe http add urlacl url=http://127.0.0.1:47831/ user='NT AUTHORITY\SYSTEM' | Out-Null
+
 if (Get-Service -Name $serviceName -ErrorAction SilentlyContinue) {
   Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue
   & sc.exe delete $serviceName | Out-Null
