@@ -14,7 +14,7 @@ const copy = {
     games:'مركز الألعاب', gamesDesc:'أنشئ مكتبتك المحلية واحفظ روابط تشغيل الألعاب على هذا الكمبيوتر.',
     gameName:'اسم اللعبة', gameUrl:'رابط اللعبة أو المنصة (اختياري)', addGame:'إضافة إلى المكتبة', launch:'فتح الرابط', noGames:'مكتبتك فارغة. أضف أول لعبة.',
     network:'مركز الشبكة', networkDesc:'اختبر اتصال الإنترنت وزمن استجابة موقع SANGREX. هذه القياسات لا تغيّر إعدادات الراوتر.',
-    online:'الإنترنت متصل حسب المتصفح', offline:'المتصفح يبلّغ عن عدم وجود اتصال', latency:'زمن استجابة الموقع', test:'اختبار الاتصال', testing:'جارٍ الاختبار...', last:'آخر فحص',
+    online:'الإنترنت متصل حسب المتصفح', offline:'المتصفح يبلّغ عن عدم وجود اتصال', latency:'زمن استجابة موقع SANGREX', test:'فحص استقرار الاتصال', testing:'جارٍ فحص 5 محاولات...', last:'آخر فحص', average:'المتوسط', minimum:'الأقل', maximum:'الأعلى', jitter:'تذبذب الاستجابة', loss:'فشل الطلبات', networkNote:'هذا الفحص يقيس الوصول إلى موقع SANGREX فقط، وليس سرعة باقة الإنترنت أو سرعة كابل Ethernet. قراءة سرعة كرت الشبكة وتحسين إعدادات Windows تحتاج مساعد SANGREX المحلي.',
     servers:'قائمة سيرفرات الألعاب', serverName:'اسم السيرفر', serverUrl:'عنوان WebSocket (wss:// أو ws://)', addServer:'حفظ السيرفر', noServers:'لم تضف سيرفرات بعد.',
     serverNote:'هذه القائمة تحفظ عناوين السيرفرات وتجهّزها للاتصال. إنشاء سيرفر ألعاب فعلي واستضافته يحتاج خدمة خادم مستقلة؛ لم نفعّل الاستضافة بعد.',
     remove:'حذف', bytes:'بايت', kb:'KB', mb:'MB', saved:'تم الحفظ', error:'تعذّر إتمام العملية', chooseFirst:'اختر ملفاً أولاً', invalidUrl:'أدخل رابطاً صحيحاً يبدأ بـ https:// أو wss:// أو ws://',
@@ -28,7 +28,7 @@ const copy = {
     games:'Game Center', gamesDesc:'Build a local library and save game launch or platform links on this PC.',
     gameName:'Game name', gameUrl:'Game or platform URL (optional)', addGame:'Add to library', launch:'Open link', noGames:'Your library is empty. Add your first game.',
     network:'Network Center', networkDesc:'Test internet connectivity and SANGREX website response time. These checks do not change router settings.',
-    online:'Browser reports internet connectivity', offline:'Browser reports no internet connection', latency:'Website response time', test:'Test connection', testing:'Testing...', last:'Last check',
+    online:'Browser reports internet connectivity', offline:'Browser reports no internet connection', latency:'SANGREX website response', test:'Run connection stability check', testing:'Running 5 checks...', last:'Last check', average:'Average', minimum:'Minimum', maximum:'Maximum', jitter:'Response variation', loss:'Failed requests', networkNote:'This test measures access to SANGREX only. It does not measure your ISP plan speed or Ethernet link speed. Reading adapter speed and safely tuning Windows requires the SANGREX local agent.
     servers:'Game server list', serverName:'Server name', serverUrl:'WebSocket address (wss:// or ws://)', addServer:'Save server', noServers:'No servers added yet.',
     serverNote:'This list stores server addresses for a future connection flow. Hosting a real game server requires a separate server service; hosting is not enabled yet.',
     remove:'Remove', bytes:'bytes', kb:'KB', mb:'MB', saved:'Saved', error:'Could not complete the operation', chooseFirst:'Choose a file first', invalidUrl:'Enter a valid https://, wss:// or ws:// address',
@@ -56,7 +56,7 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   const [gameUrl, setGameUrl] = useState('');
   const [serverName, setServerName] = useState('');
   const [serverUrl, setServerUrl] = useState('');
-  const [latency, setLatency] = useState<number | null>(null);
+  const [latency, setLatency] = useState<number | null>(null);\n  const [latencyMin, setLatencyMin] = useState<number | null>(null);\n  const [latencyMax, setLatencyMax] = useState<number | null>(null);\n  const [jitter, setJitter] = useState<number | null>(null);\n  const [packetLoss, setPacketLoss] = useState<number | null>(null);
   const [testing, setTesting] = useState(false);
   const [lastTest, setLastTest] = useState('');
   const [history, setHistory] = useState<string[]>([]);
@@ -72,15 +72,26 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
   useEffect(() => { localStorage.setItem('sangrex-servers-v1', JSON.stringify(servers)); }, [servers]);
 
   const testNetwork = async () => {
-    setTesting(true); setLatency(null);
-    const start = performance.now();
-    try {
-      const response = await fetch(`${window.location.origin}/?sangrex_ping=${Date.now()}`, { cache: 'no-store' });
-      if (!response.ok) throw new Error('http');
-      setLatency(Math.round(performance.now() - start));
+    setTesting(true); setLatency(null); setLatencyMin(null); setLatencyMax(null); setJitter(null); setPacketLoss(null);
+    const samples: number[] = []; let failed = 0;
+    for (let i = 0; i < 5; i++) {
+      const start = performance.now();
+      try {
+        const response = await fetch(`${window.location.origin}/?sangrex_netcheck=${Date.now()}_${i}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('http');
+        samples.push(Math.round(performance.now() - start));
+      } catch { failed++; }
+      if (i < 4) await new Promise(resolve => window.setTimeout(resolve, 250));
+    }
+    if (samples.length) {
+      const avg = Math.round(samples.reduce((a,b)=>a+b,0) / samples.length);
+      const diffs = samples.slice(1).map((v,i)=>Math.abs(v-samples[i]));
+      setLatency(avg); setLatencyMin(Math.min(...samples)); setLatencyMax(Math.max(...samples));
+      setJitter(diffs.length ? Math.round(diffs.reduce((a,b)=>a+b,0)/diffs.length) : 0);
+      setPacketLoss(Math.round(failed / 5 * 100));
       setLastTest(new Date().toLocaleTimeString());
-    } catch { setMessage(t.error); }
-    finally { setTesting(false); }
+    } else { setMessage(t.error); }
+    setTesting(false);
   };
   const addGame = () => {
     const name = gameName.trim(); if (!name) return;
@@ -135,7 +146,10 @@ export default function FunctionalModulePage({ page, isAr }: Props) {
           <div style={{display:'flex',alignItems:'center',gap:10}}>{online?<CheckCircle2 color="#55d6a3"/>:<XCircle color="#ff9b83"}/><strong>{online?t.online:t.offline}</strong></div>
           <button style={action} onClick={testNetwork} disabled={testing}>{testing?<RefreshCw className="spin" size={16}/>:<Activity size={16}/>} {testing?t.testing:t.test}</button>
         </div>
-        <div style={{marginTop:20,display:'flex',gap:16,alignItems:'center',flexWrap:'wrap'}}><Globe size={24}/><div><div style={{opacity:.7,fontSize:13}}>{t.latency}</div><div style={{fontSize:30,fontWeight:700}}>{latency === null ? '—' : `${latency} ms`}</div></div></div>
+        <div style={{marginTop:20,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:12}}>
+          {[{label:t.average,value:latency},{label:t.minimum,value:latencyMin},{label:t.maximum,value:latencyMax},{label:t.jitter,value:jitter},{label:t.loss,value:packetLoss===null?null:packetLoss}].map((m,i)=><div key={i} style={{padding:14,borderRadius:12,background:'rgba(255,255,255,.035)',border:'1px solid rgba(255,255,255,.08)'}}><div style={{fontSize:12,opacity:.68}}>{m.label}</div><div style={{fontSize:25,fontWeight:700,marginTop:6}}>{m.value===null?'—':`${m.value}${i===4?'%':' ms'}`}</div></div>)}
+        </div>
+        <p style={{fontSize:12,opacity:.65,marginTop:14,marginBottom:0}}>{t.networkNote}</p>
         {lastTest && <p style={{fontSize:12,opacity:.65}}>{t.last}: {lastTest}</p>}
       </div>
       <div style={panel}>
